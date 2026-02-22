@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mycord
+      POSTGRES_PASSWORD: mycord
+      POSTGRES_DB: mycord
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio:/data
+    ports: ["9000:9000", "9001:9001"]
+
+  clamav:
+    image: clamav/clamav:latest
+    ports: ["3310:3310"]
+
+  coturn:
+    image: coturn/coturn:4.6.2
+    command: ["-n", "--log-file=stdout", "--lt-cred-mech", "--use-auth-secret", "--static-auth-secret=changeme", "--realm=mycord.local"]
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+
+  api:
+    build: ./apps/api
+    env_file: .env.example
+    depends_on: [postgres, redis, minio, clamav]
+    ports: ["4000:4000"]
+
+  web:
+    build: ./apps/web
+    env_file: .env.example
+    depends_on: [api]
+    ports: ["3000:3000"]
+
+  sfu:
+    build: ./apps/sfu
+    env_file: .env.example
+    ports: ["5000:5000"]
+
+volumes:
+  pgdata:
+  minio:

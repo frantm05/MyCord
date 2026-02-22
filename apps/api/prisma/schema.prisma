@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  owner
+  admin
+  mod
+  member
+}
+
+enum ChannelType {
+  text
+  voice
+}
+
+enum AttachmentStatus {
+  quarantined
+  clean
+  rejected
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  username     String
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  sessions     Session[]
+  memberships  Membership[]
+  messages     Message[]
+  presences    Presence[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  ip        String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+}
+
+model Server {
+  id          String       @id @default(cuid())
+  name        String
+  inviteCode  String       @unique
+  ownerId     String
+  memberships Membership[]
+  channels    Channel[]
+  createdAt   DateTime     @default(now())
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  serverId  String
+  role      RoleName @default(member)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, serverId])
+}
+
+model Channel {
+  id        String      @id @default(cuid())
+  serverId  String
+  name      String
+  type      ChannelType
+  server    Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  createdAt DateTime    @default(now())
+}
+
+model Message {
+  id        String       @id @default(cuid())
+  channelId String
+  authorId  String
+  content   String
+  editedAt  DateTime?
+  deletedAt DateTime?
+  channel   Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  reactions Reaction[]
+  files     FileObject[]
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId, emoji])
+}
+
+model FileObject {
+  id            String           @id @default(cuid())
+  messageId     String?
+  uploaderId    String
+  key           String           @unique
+  mimeType      String
+  size          Int
+  status        AttachmentStatus @default(quarantined)
+  previewUrl    String?
+  createdAt     DateTime         @default(now())
+  message       Message?         @relation(fields: [messageId], references: [id], onDelete: SetNull)
+}
+
+model Presence {
+  id        String   @id @default(cuid())
+  userId    String
+  status    String
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
